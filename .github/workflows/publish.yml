@@ -2,7 +2,7 @@ name: Publish plugin catalog
 on:
   push:
     branches: [main]
-    paths-ignore: [catalog.json]
+    paths: ['plugins/**']
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,7 +20,8 @@ jobs:
           ref: main
       - name: Regenerate and verify
         run: |
-          python3 -I -B scripts/catalog.py --write
+          source_commit="$(git rev-parse HEAD)"
+          python3 -I -B scripts/catalog.py --write --revision "$source_commit"
           python3 -I -B scripts/catalog.py
       - name: Commit only changed index data
         run: |

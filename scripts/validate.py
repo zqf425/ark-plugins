@@ -10,6 +10,10 @@ import zlib
 KIB = 1024
 MIB = KIB * KIB
 SLUG = r"[a-z0-9-]{1,64}"
+DEVICE = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])", re.ASCII | re.IGNORECASE)
+RESERVED = {".disabled", ".ark-package-files.json", ".ark-packages", ".ark-previews",
+            "provision-state.json", "provision-state.json.tmp",
+            "memories", "memories.index", "memories.index.tmp"}
 PERMISSIONS = {"agent.run", "network.readPublicSources", "storage.private", "files.export", "clipboard.write"}
 
 
@@ -54,7 +58,7 @@ def obj(data):
 
 def version(value):
     match = re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([A-Za-z0-9.-]+))?", value, re.ASCII)
-    check(match and len(value) <= 128, "invalid version")
+    check(match and len(value) <= 64, "invalid version")
     major, minor, patch, pre = match.groups()
     numbers = tuple(map(int, (major, minor, patch)))
     check(max(numbers) < 2**64, "version outside range")
@@ -75,9 +79,11 @@ def label(value, limit=80):
 def path_name(value, suffix):
     check(isinstance(value, str) and len(value) <= 256 and value.endswith(suffix),
           f"expected a {suffix} asset")
-    for part in value.split("/"):
+    parts = value.split("/")
+    check(len(parts) <= 24 and parts[0].lower() not in RESERVED, "reserved or too deep resource path")
+    for part in parts:
         check(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", part) and not part.endswith(".")
-              and not re.fullmatch(r"(?i:con|prn|aux|nul|com[1-9]|lpt[1-9])", part.split(".")[0]),
+              and len(part) <= 255 and not DEVICE.fullmatch(part.split(".")[0]),
               f"invalid resource path {value!r}")
 
 
@@ -91,7 +97,8 @@ def assets(manifest, registry):
     check(manifest.keys() <= allowed, "unreviewed manifest section")
     pid = manifest["id"]
     check(re.fullmatch(r"[a-z0-9_-][a-z0-9._-]{0,127}", pid)
-          and ".." not in pid and not pid.endswith("."), "invalid plugin id")
+          and ".." not in pid and not pid.endswith(".") and not DEVICE.fullmatch(pid.split(".")[0])
+          and not pid.startswith("ark.builtin.") and pid != "ark.memory.core", "invalid plugin id")
     check(manifest["kind"] == "ui_page" and manifest["capabilities"] == ["ui_page"],
           "only UI applications are accepted")
     version(manifest["version"])
@@ -102,6 +109,7 @@ def assets(manifest, registry):
     check(set(manifest["ui"]) == {"pages"} and isinstance(pages, list)
           and 1 <= len(pages) <= 8, "expected 1 to 8 pages")
     paths = {"plugin.json": 256*KIB}
+    html_bytes = []
     for page in pages:
         check(page.keys() <= {"id", "route", "title", "title_en", "placement", "icon", "bundle", "required_caps"},
               "unknown page field")
@@ -118,6 +126,7 @@ def assets(manifest, registry):
             registry.add(page[key])
         path_name(page["bundle"], ".html")
         paths[page["bundle"]] = 2*MIB
+        html_bytes.append(page["bundle"])
     if "agent" in manifest:
         actions = manifest["agent"]["actions"]
         check("agent.run" in permissions and set(manifest["agent"]) == {"actions"} and
@@ -130,10 +139,11 @@ def assets(manifest, registry):
             ids.add(action["id"])
             path_name(action["prompt"], ".md")
             paths[action["prompt"]] = 8*KIB - 64
-    return paths
+    return paths, html_bytes
 
 
-def archive(data, manifest_bytes, paths):
+def archive(data, manifest_bytes, resources):
+    paths, pages = resources
     # No extraction, dynamic loading or execution. The allowlist comes from
     # normalized manifest asset paths, never filenames in the archive.
     seen = set()
@@ -158,7 +168,7 @@ def archive(data, manifest_bytes, paths):
             else:
                 text(content)
             if name.endswith(".html"):
-                html += len(content)
+                html += len(content)*pages.count(name)
         check(len(seen) == len(paths) and html <= 4*MIB, "missing resource or HTML budget exceeded")
 
 

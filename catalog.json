@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "revision": "6c9a67218f8f76654963c3c48d98f586a1aa2e84",
   "plugins": [
     {
       "id": "ark.plugins.free-vpn",

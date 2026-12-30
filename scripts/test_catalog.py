@@ -34,7 +34,8 @@ class Cases(unittest.TestCase):
         (self.app / "README.md").write_text("Demo", encoding="utf-8")
         (self.src / "index.html").write_text("<h1>Demo</h1>", encoding="utf-8")
         self.pack()
-        self.previous = generate(self.root)
+        self.revision = "ab" * 20
+        self.previous = generate(self.root, self.revision)
         (self.root / "catalog.json").write_bytes(encode(self.previous))
 
     def pack(self):
@@ -49,6 +50,61 @@ class Cases(unittest.TestCase):
         run(self.root)
         self.pack()
         self.assertEqual(generate(self.root), self.previous)
+
+    def test_offline_regeneration_retains_revision_until_explicitly_replaced(self):
+        index = self.root / "catalog.json"
+        run(self.root, write=True)
+        self.assertEqual(json.loads(index.read_text())["revision"], self.revision)
+        newer = "01" * 20
+        run(self.root, write=True, revision=newer)
+        self.assertEqual(json.loads(index.read_text())["revision"], newer)
+        run(self.root)
+        with self.assertRaisesRegex(ValueError, "differs"):
+            run(self.root, revision=self.revision)
+
+    def test_missing_or_malformed_revision_never_published(self):
+        index = self.root / "catalog.json"
+        index.unlink()
+        with self.assertRaisesRegex(ValueError, "revision"):
+            run(self.root, write=True)
+        for bad in ("A"*40, "1"*39, "a"*41, "g"*40, "main", ""):
+            with self.assertRaisesRegex(ValueError, "revision"):
+                run(self.root, write=True, revision=bad)
+        self.assertFalse(index.exists())
+        run(self.root, write=True, revision=self.revision)
+        data = json.loads(index.read_text())
+        data.pop("revision")
+        save(index, data)
+        with self.assertRaisesRegex(ValueError, "revision"):
+            run(self.root)
+
+    def test_submission_cannot_choose_a_different_commit(self):
+        base = self.root / "trusted"
+        shutil.copytree(self.root / "plugins", base / "plugins")
+        shutil.copyfile(self.root / "catalog.json", base / "catalog.json")
+        run(self.root, write=True, revision="fe" * 20)
+        with self.assertRaisesRegex(ValueError, "revision"):
+            run(self.root, base)
+
+    def test_rejects_builtin_ids_and_device_names(self):
+        for pid in ("ark.memory.core", "ark.builtin.sample", "com0", "aux.test"):
+            self.manifest["id"] = pid
+            self.manifest["ui"]["pages"][0]["id"] = pid + ".home"
+            self.pack()
+            with self.assertRaisesRegex(ValueError, "plugin id"):
+                generate(self.root)
+
+    def test_version_and_path_limits_match_host(self):
+        self.manifest["version"] = "1.0.0-" + "x"*59
+        self.pack()
+        with self.assertRaisesRegex(ValueError, "version"):
+            generate(self.root)
+        self.manifest["version"] = "1.0.0"
+        for name in ("memories/a.html", "Lpt0/a.html", "a/"*24 + "home.html"):
+            self.manifest["ui"]["pages"][0]["bundle"] = name
+            save(self.app / "plugin.json", self.manifest)
+            with self.assertRaisesRegex(ValueError, "path"):
+                generate(self.root)
 
     def test_checks_permissions_and_hash_in_index(self):
         for key, wrong in (("permissions", ["agent.run"]), ("sha256", "0"*64)):

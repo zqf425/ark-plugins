@@ -66,11 +66,24 @@ def listing(directory, registry):
     return result
 
 
-def generate(root):
+def source_revision(root, override=None):
+    revision = override
+    if revision is None:
+        index = root / "catalog.json"
+        check(index.exists(), "no catalog yet; pass --revision with the source commit")
+        revision = obj(read(index, 2*MIB)).get("revision")
+    check(isinstance(revision, str) and re.fullmatch(r"[0-9a-f]{40}", revision),
+          "revision must be the 40 lowercase hex characters of the source commit")
+    return revision
+
+
+def generate(root, revision=None):
+    revision = source_revision(root, revision)
     folder = root / "plugins"
     regular(folder, directory=True)
     registry, rows = set(), []
     for directory in sorted(folder.iterdir()):
+        check(len(rows) < 1000, "catalog exceeds 1000 plugins")
         try:
             rows.append(listing(directory, registry))
         except (ValueError, KeyError, TypeError, OSError, AttributeError,
@@ -78,7 +91,7 @@ def generate(root):
             raise ValueError(f"{directory.name!r}: {error}") from error
     check(rows, "empty catalog")
     rows.sort(key=lambda row: row["id"])
-    return {"schema_version": 1, "plugins": rows}
+    return {"schema_version": 1, "revision": revision, "plugins": rows}
 
 
 def compare(current, previous):
@@ -99,13 +112,18 @@ def encode(catalog):
     return (json.dumps(catalog, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
-def run(root, base=None, write=False):
+def run(root, base=None, write=False, revision=None):
     regular(root, directory=True)
     index = root / "catalog.json"
-    current = generate(root)
+    current = generate(root, revision)
     expected = encode(current)
+    check(len(expected) <= 2*MIB, "catalog exceeds 2 MiB")
     if base is not None:
-        compare(current, generate(base))
+        previous = generate(base)
+        # Only the publish workflow may advance the commit. The candidate
+        # checkout must not select a different source tree from the PR.
+        check(current["revision"] == previous["revision"], "PR cannot change the catalog revision")
+        compare(current, previous)
     if write:
         # Never write through a symlink left in the repository.
         if index.exists() or index.is_symlink():
@@ -124,8 +142,9 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=Path, default=SCRIPTS.parent)
     parser.add_argument("--base", type=Path, help="compare with a trusted base checkout")
     parser.add_argument("--write", action="store_true", help="write catalog.json after validation")
+    parser.add_argument("--revision", help="source commit (40 lowercase hexadecimal characters)")
     args = parser.parse_args()
     try:
-        run(args.root, args.base, args.write)
+        run(args.root, args.base, args.write, args.revision)
     except (ValueError, OSError) as exc:
         sys.exit(f"Catalog validation failed: {exc}")
