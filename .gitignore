@@ -3,3 +3,10 @@ __pycache__/
 .build-*/
 .tests-*/
 .DS_Store
+/.worktrees/
+/.tmp/
+node_modules/
+dist/
+.env
+.env.*
+*.log

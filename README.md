@@ -2,11 +2,24 @@
 
 在 ark 的插件中心查看介绍、截图和权限，按需安装应用。已安装的应用可以从插件管理页打开、停用、升级或卸载。
 
-| 应用 | 适合做什么 | 使用条件 |
-| --- | --- | --- |
-| [免费节点助手](plugins/free-vpn/README.md) | 整理公开订阅，在本机筛选并导出 Hiddify 或 Clash Meta 配置 | 读取公开订阅需要联网 |
-| [资讯速览](plugins/news/README.md) | 按话题查找近期报道，查看标题、来源和摘要 | 搜索需要联网，生成摘要需要模型 |
-| [摘要草稿](plugins/brief-lab/README.md) | 编辑、计数、保存草稿，提炼一句话摘要 | 保存可离线使用，生成摘要需要模型 |
+| 应用 | 适合做什么 | 使用条件 | 源码 |
+| --- | --- | --- | --- |
+| [免费节点助手](plugins/free-vpn/README.md) | 整理公开订阅，在本机筛选并导出 Hiddify 或 Clash Meta 配置 | 读取公开订阅需要联网 | [查看源码](plugins/free-vpn/source/) |
+| [资讯速览](plugins/news/README.md) | 按话题查找近期报道，查看标题、来源和摘要 | 搜索需要联网，生成摘要需要模型 | [查看源码](plugins/news/source/) |
+| [摘要草稿](plugins/brief-lab/README.md) | 编辑、计数、保存草稿，提炼一句话摘要 | 保存可离线使用，生成摘要需要模型 | [查看源码](plugins/brief-lab/source/) |
+
+## 从源码构建
+
+每款插件的 `source/` 目录包含可编辑的清单、提示词和页面源码。资讯速览与摘要草稿可直接从该目录加载。免费节点助手的工程还包含样式、解析模块、构建脚本、依赖锁和测试。
+
+在可信的本仓库根目录执行以下命令即可核对三款插件，无需克隆 ark 主仓库。需要 Python 3.11+、Node.js 22+ 和 npm。
+
+```sh
+python -B scripts/build_examples.py --check
+python -I -B scripts/catalog.py
+```
+
+第一条在临时目录构建并逐文件对比已发布的 ZIP，第二条核对索引和安装包摘要。开发和打包方法见[投稿与发布指南](CONTRIBUTING.md)。
 
 ## 手动安装
 

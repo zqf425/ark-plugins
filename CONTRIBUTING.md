@@ -1,6 +1,6 @@
 # 投稿与发布指南
 
-本仓库存放可直接安装的 ark 页面插件、用户说明与商店素材。源码和构建工具由各插件作者自行维护。发布校验使用 Python 3.11 或更新版本的标准库，在仓库根目录执行。
+本仓库同时存放插件源码、安装包、用户说明和商店素材。发布校验使用 Python 3.11 或更新版本的标准库，在仓库根目录执行。
 
 ## 1. 准备发布文件
 
@@ -8,6 +8,7 @@
 
 | 文件 | 要求 |
 | --- | --- |
+| `source/` | 必需。提交可编辑的完整工程，包括 `plugin.json`、提示文件、页面源码、必要的构建脚本和依赖锁。 |
 | `listing.json` | 必需。填写名称、作者、简介、分类、标签和最低 ark 版本。 |
 | `plugin.json` | 必需。与安装包根目录清单逐字节一致，插件 ID 和目录名在首次发布后保持不变。 |
 | `package.zip` | 必需。ZIP 内直接放清单和清单引用的页面、提示文件。 |
@@ -33,10 +34,13 @@
 
 ## 2. 从分发目录打包
 
-请先在自己的源码仓库构建最终页面。若已有可本地安装的分发目录，可用以下命令打包。脚本只读取清单引用的文件，统一文本换行和 ZIP 时间戳，不会运行插件。
+以 `plugins/<slug>/source/` 为开发入口。无需构建的插件把 HTML 和提示文件按清单中的相对路径直接放入 `source/`。有构建步骤的插件将可编辑代码放入 `source/src/`，在 `source/README.md` 说明如何生成分发目录。请勿提交依赖缓存、构建输出或凭据。使用以下命令打包。脚本只读取清单引用的文件，统一文本换行和 ZIP 时间戳，不会运行插件。
 
 ```sh
-python scripts/package.py demo-note /path/to/dist
+# 无需编译的插件
+python scripts/package.py demo-note plugins/demo-note/source
+# 需要构建的插件，先执行工程内的构建步骤
+python scripts/package.py demo-note plugins/demo-note/source/dist
 ```
 
 - 目前收录 `kind` 为 `ui_page` 的应用，使用独立的 `/apps/` 路由、带插件 ID 前缀的页面 ID 和单文件 HTML。各插件的页面 ID 和路由均须唯一。
@@ -64,12 +68,12 @@ python -I -B scripts/catalog.py
 python -I -B scripts/catalog.py --base /path/to/main
 ```
 
-在拉取请求中附上源码链接、构建方法、验证结果和权限变更理由。请在独立的 ark 测试环境中实际检查安装、升级、授权拒绝、取消和卸载行为。
+在拉取请求中列出源码目录、构建方法、验证结果和权限变更理由。请在独立的 ark 测试环境中实际检查安装、升级、授权拒绝、取消和卸载行为。
 
 ## 4. 审核与发布
 
 - 拉取请求使用基准分支中的工作流和校验脚本，只读取待合并版本的 `plugins/` 和索引。工作流只有仓库读取权限，不安装依赖、不导入投稿脚本、不执行插件。校验包含清单对照、资源路径、图像、权限、版本和 SHA-256。校验无法替代人工代码和权限审核。
-- 维护者应核对构建来源、包中实际页面脚本和申请的权限。工作流、校验器和仓库配置的修改需单独人工检查。建议保护 `main`，将投稿校验设为合并前必需检查。
+- 校验器会核对源码清单、发布清单、ZIP 中的清单及可直接比对的页面和提示文件。需要打包的 HTML 由维护者在可信环境中重建和核对。静态校验不能证明打包后的脚本与可编辑源码等价。工作流、校验器和仓库配置的修改需单独人工检查。建议保护 `main`，将投稿校验设为合并前必需检查。
 - 当 `main` 上的 `plugins/` 内容变化时，发布工作流读取 `git rev-parse HEAD`，用该提交生成索引并按 ID 排序。插件目录内的说明或截图变化也会刷新提交号。只改根目录说明、脚本或索引不会触发重复发布。
 - 工作流仅在索引变化时提交 `catalog.json`。因此 `revision` 指向含发布文件的源提交，随后生成索引的提交会有不同的哈希。发布需要 Actions 的仓库内容写权限和主分支写入许可。
 - 发布后查看 Actions 结果并核对 [catalog.json](catalog.json) 的版本和摘要。工作流支持从主分支手动重跑。
@@ -81,15 +85,23 @@ python -I -B scripts/catalog.py --write --revision "$(git rev-parse HEAD)"
 python -I -B scripts/catalog.py
 ```
 
-## 复现首发示例
+## 5. 在本仓库复现三款示例
 
-使用经过审核的 ark 源码工作副本、Node.js 22+ 和 npm。首发包来自 ark 提交 `4193781f416181e5c215d20989392e81a162bfb9`。下面的构建命令会运行该本地源码的构建脚本，仅用于维护者已信任的源码。
+[免费节点助手](plugins/free-vpn/source/)、[资讯速览](plugins/news/source/)和[摘要草稿](plugins/brief-lab/source/)的源码均在仓库内。仅在已审核、可信的工作副本执行以下命令。构建需要 Node.js 22+、npm 和 Python 3.11+。
 
 ```sh
-python -B scripts/build_examples.py /path/to/ark
-python -B scripts/draw_icons.py
+python -B scripts/build_examples.py --check
+python -I -B scripts/catalog.py
+```
+
+`--check` 在临时目录构建免费节点助手，直接打包另两个源目录，并比较每个 ZIP 内的文件名与文件字节。已有完整 npm 缓存时可加 `--offline`。需要更新安装包时，先在 `source/plugin.json` 中调整版本，执行以下命令。
+
+```sh
+python -B scripts/build_examples.py
 python -I -B scripts/catalog.py --write
 python -I -B scripts/catalog.py
 ```
 
-本地已有完整 npm 缓存时，可在第一条命令末尾添加 `--offline`。脚本在临时目录构建免费节点助手，读取资讯速览的分发文件，并从 ark 插件开发手册提取摘要草稿的三个示例文件。图标由几何图形绘制，截图来自实际界面，重建不会改写截图。若 Node、esbuild 或 zlib 版本不同，请以实际生成的 ZIP 摘要为准。
+打包脚本只写入清单和其中引用的资源。不同 zlib 版本可能产生不同的压缩字节，提交前应核对变更范围。若只改一款插件，优先按第 2 节单独打包。
+
+首发源码来自 [ark 的原始示例](https://github.com/zqf425/ark/tree/4193781f416181e5c215d20989392e81a162bfb9/examples/plugins)，摘要草稿取自该版本手册。为兼容旧流程，可用 `python -B scripts/build_examples.py /path/to/ark --check` 对比其他可信的 ark 工作副本。

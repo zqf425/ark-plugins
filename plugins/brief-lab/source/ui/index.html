@@ -1,0 +1,102 @@
+<!doctype html>
+<html>
+<head>
+  <style>
+    main { max-width: 640px; margin: 6vh auto; padding: 16px; font: 16px/1.6 system-ui }
+    textarea { width: 100%; box-sizing: border-box; padding: 12px; font: inherit }
+    button { font: inherit; padding: 5px 12px; margin: 8px 4px 0 0 }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit }
+  </style>
+</head>
+<body>
+  <main>
+    <label for="draft" id="label"></label>
+    <span id="count"></span>
+    <textarea id="draft" rows="7" maxlength="1000" disabled></textarea>
+    <button id="save" disabled></button>
+    <button id="summarize" disabled></button>
+    <button id="cancel" hidden></button>
+    <p id="status" role="status"></p>
+    <pre id="answer"></pre>
+  </main>
+  <script>
+    ;(() => {
+      const client = window.ark
+      const t = (zh, en) => client.locale === 'en' ? en : zh
+      const el = id => document.getElementById(id)
+      const draft = el('draft')
+      const state = el('status')
+      const save = el('save')
+      const run = el('summarize')
+      const cancel = el('cancel')
+      const key = 'draft.v1'
+      el('label').textContent = t('草稿', 'Draft')
+      save.textContent = t('保存草稿', 'Save draft')
+      run.textContent = t('生成摘要', 'Summarize')
+      cancel.textContent = t('取消', 'Cancel')
+
+      function refresh() {
+        el('count').textContent = Array.from(draft.value).length + t(' 字符', ' characters')
+        run.disabled = draft.disabled || !draft.value.trim()
+      }
+      function busy(value) {
+        draft.disabled = save.disabled = value
+        refresh()
+      }
+      draft.oninput = () => {
+        state.textContent = ''
+        el('answer').textContent = ''
+        refresh()
+      }
+      client.storage.get(key).then(value => {
+        draft.value = value ?? ''
+      }).catch(() => {
+        state.textContent = t('无法恢复草稿', 'Could not restore draft')
+      }).finally(() => busy(false))
+
+      save.onclick = async () => {
+        busy(true)
+        try {
+          await client.storage.set(key, draft.value)
+          state.textContent = t('已保存到本机', 'Saved locally')
+        } catch {
+          state.textContent = t('保存失败，请检查存储权限', 'Check storage permissions')
+        } finally {
+          busy(false)
+        }
+      }
+      run.onclick = async () => {
+        busy(true)
+        el('answer').textContent = ''
+        state.textContent = t('等待确认', 'Awaiting confirmation')
+        let unsubscribe
+        try {
+          const task = await client.agent.run({
+            action: 'summarize',
+            input: { text: draft.value, locale: client.locale }
+          })
+          cancel.hidden = false
+          cancel.onclick = () => task.cancel().catch(() => {
+            state.textContent = t('取消请求失败', 'Could not cancel')
+          })
+          unsubscribe = task.onProgress(() => {
+            state.textContent = t('正在生成摘要', 'Summarizing')
+          })
+          const result = await task.result()
+          el('answer').textContent = result.text
+          state.textContent = t('已完成', 'Done')
+        } catch (error) {
+          state.textContent = ['denied', 'cancelled'].includes(error.code)
+            ? t('操作未获批准或已取消', 'Declined or cancelled')
+            : t('未能生成摘要，请检查默认模型和输入', 'Check the default model and input')
+        } finally {
+          unsubscribe?.()
+          cancel.hidden = true
+          cancel.onclick = null
+          busy(false)
+        }
+      }
+    })()
+  </script>
+</body>
+</html>

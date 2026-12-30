@@ -15,13 +15,13 @@ sys.path.insert(0, str(SCRIPTS))
 from validate import MIB, SLUG, archive, assets, check, label, obj, png, read, regular, text, version
 
 
-def listing(directory, registry):
+def listing(directory, registry, *, baseline=False):
     slug = directory.name
     check(re.fullmatch(SLUG, slug), "invalid plugin directory name")
     regular(directory, directory=True)
     names = {p.name for p in directory.iterdir()}
     check(names <= {"listing.json", "plugin.json", "package.zip", "README.md",
-                    "CHANGELOG.md", "icon.png", "screenshots"}, "unexpected files in listing")
+                    "CHANGELOG.md", "icon.png", "screenshots", "source"}, "unexpected files in listing")
     meta = obj(read(directory / "listing.json"))
     check(set(meta) == {"name", "author", "category", "tags", "description", "min_ark_version"},
           "invalid listing fields")
@@ -40,7 +40,15 @@ def listing(directory, registry):
     registry.add(manifest["id"])
     paths = assets(manifest, registry)
     data = read(directory / "package.zip", 16*MIB)
-    archive(data, manifest_bytes, paths)
+    source = directory / "source"
+    # A trusted comparison checkout can predate the addition of source trees.
+    if baseline and "source" not in names:
+        source = None
+    else:
+        check("source" in names, "missing source directory")
+        regular(source, directory=True)
+        check(read(source / "plugin.json") == manifest_bytes, "source manifest differs from listing")
+    archive(data, manifest_bytes, paths, source)
     result = dict(id=manifest["id"], name=meta.pop("name"), version=manifest["version"],
                   **meta, directory="plugins/" + slug)
     if "icon.png" in names:
@@ -77,7 +85,7 @@ def source_revision(root, override=None):
     return revision
 
 
-def generate(root, revision=None):
+def generate(root, revision=None, *, baseline=False):
     revision = source_revision(root, revision)
     folder = root / "plugins"
     regular(folder, directory=True)
@@ -85,7 +93,7 @@ def generate(root, revision=None):
     for directory in sorted(folder.iterdir()):
         check(len(rows) < 1000, "catalog exceeds 1000 plugins")
         try:
-            rows.append(listing(directory, registry))
+            rows.append(listing(directory, registry, baseline=baseline))
         except (ValueError, KeyError, TypeError, OSError, AttributeError,
                 struct.error, zlib.error, zipfile.BadZipFile) as error:
             raise ValueError(f"{directory.name!r}: {error}") from error
@@ -119,7 +127,7 @@ def run(root, base=None, write=False, revision=None):
     expected = encode(current)
     check(len(expected) <= 2*MIB, "catalog exceeds 2 MiB")
     if base is not None:
-        previous = generate(base)
+        previous = generate(base, baseline=True)
         # Only the publish workflow may advance the commit. The candidate
         # checkout must not select a different source tree from the PR.
         check(current["revision"] == previous["revision"], "PR cannot change the catalog revision")

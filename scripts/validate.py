@@ -142,7 +142,45 @@ def assets(manifest, registry):
     return paths, html_bytes
 
 
-def archive(data, manifest_bytes, resources):
+def has_source_file(code):
+    directories = [code]
+    while directories:
+        folder = directories.pop()
+        regular(folder, directory=True)
+        for item in folder.iterdir():
+            if item.name.startswith("."):
+                continue
+            info = item.lstat()
+            if getattr(info, "st_reparse_tag", 0):
+                continue
+            if stat.S_ISREG(info.st_mode) and info.st_size:
+                return True
+            if stat.S_ISDIR(info.st_mode):
+                directories.append(item)
+    return False
+
+
+def verify_source(source, name, content, limit):
+    # Resource names already passed path_name. Check each component before
+    # reading it so PR data cannot redirect a read outside the source tree.
+    path = source
+    for part in name.split("/")[:-1]:
+        path /= part
+        if not path.exists():
+            break
+        regular(path, directory=True)
+    asset = source / name
+    if name.endswith(".html") and not asset.exists():
+        # Bundled HTML is generated. Its editable inputs live in src/.
+        # CI never invokes a contributor's toolchain to check them.
+        code = source / "src"
+        check(code.is_dir(), "missing page source or src directory")
+        check(has_source_file(code), "empty source directory")
+        return
+    check(read(asset, limit) == content, f"source differs from package: {name}")
+
+
+def archive(data, manifest_bytes, resources, source=None):
     paths, pages = resources
     # No extraction, dynamic loading or execution. The allowlist comes from
     # normalized manifest asset paths, never filenames in the archive.
@@ -167,6 +205,8 @@ def archive(data, manifest_bytes, resources):
                 check(content == manifest_bytes, "manifest differs from package")
             else:
                 text(content)
+                if source is not None:
+                    verify_source(source, name, content, paths[name])
             if name.endswith(".html"):
                 html += len(content)*pages.count(name)
         check(len(seen) == len(paths) and html <= 4*MIB, "missing resource or HTML budget exceeded")

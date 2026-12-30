@@ -22,10 +22,9 @@ class Cases(unittest.TestCase):
         sandbox = TemporaryDirectory(dir=SCRIPTS.parent, prefix=".tests-")
         self.addCleanup(sandbox.cleanup)
         self.root = Path(sandbox.name)
-        self.src = self.root / "input"
         self.app = self.root / "plugins/demo"
-        self.src.mkdir()
-        self.app.mkdir(parents=True)
+        self.src = self.app / "source"
+        self.src.mkdir(parents=True)
         self.manifest = dict(id="demo.app", version="1.0.0", kind="ui_page", capabilities=["ui_page"],
                              ui={"pages": [dict(id="demo.app.home", title="Demo", route="/apps/demo",
                                                 bundle="index.html")]})
@@ -41,6 +40,49 @@ class Cases(unittest.TestCase):
     def pack(self):
         save(self.src / "plugin.json", self.manifest)
         package(self.src, self.app)
+
+    def test_source_directory_is_required(self):
+        self.src.rename(self.root / "unpublished")
+        with self.assertRaisesRegex(ValueError, "source"):
+            generate(self.root)
+
+    def test_source_manifest_must_match_the_publication(self):
+        save(self.src / "plugin.json", dict(self.manifest, version="1.0.9"))
+        with self.assertRaisesRegex(ValueError, "source manifest"):
+            generate(self.root)
+
+    def test_manifest_alone_is_not_source(self):
+        (self.src / "index.html").unlink()
+        with self.assertRaisesRegex(ValueError, "source"):
+            generate(self.root)
+
+    def test_unbuilt_page_changes_are_detected(self):
+        (self.src / "index.html").write_text("new content", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "source differs"):
+            generate(self.root)
+
+    def test_generated_bundle_needs_editable_inputs_but_never_runs_them(self):
+        (self.src / "index.html").unlink()
+        code = self.src / "src"
+        code.mkdir()
+        with self.assertRaisesRegex(ValueError, "empty source"):
+            generate(self.root)
+        nested = code / "app"
+        nested.mkdir()
+        (nested / "page.js").touch()
+        with self.assertRaisesRegex(ValueError, "empty source"):
+            generate(self.root)
+        (nested / "page.js").write_text("throw new Error('never run')", encoding="utf-8")
+        self.assertEqual(generate(self.root), self.previous)
+
+    def test_accepts_source_less_legacy_baseline_only(self):
+        base = self.root / "base"
+        shutil.copytree(self.root / "plugins", base / "plugins")
+        shutil.copyfile(self.root / "catalog.json", base / "catalog.json")
+        (base / "plugins/demo/source").rename(base / "old-source")
+        run(self.root, base)
+        with self.assertRaisesRegex(ValueError, "source"):
+            generate(base)
 
     def test_no_optional_assets_or_permissions_required(self):
         row = self.previous["plugins"][0]
