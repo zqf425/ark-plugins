@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "c4c9aaa0cfdeed3f17e64467f521f2db56ecf4c9",
+  "revision": "3c858af5d371be0e62c85c62e69fbd8df597a0cc",
   "plugins": [
     {
       "id": "ark.plugins.free-vpn",
