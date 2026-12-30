@@ -1,0 +1,545 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  color-scheme: light;
+  --paper:#fff; --base:#f8fafb; --text:#182a34; --sub:#536874; --furthest:#677984;
+  --line:#dbe3e7; --rail:#e3eaee; --mark:#006d65; --wash:#e5f4ef; --strong:#006b60;
+  --info:#315fb0; --info-bg:#eaf2ff; --warn:#93580a; --warn-bg:#fff2d8;
+  --risk:#aa353d; --risk-bg:#ffebed; --focus:#179184; --tint:#f2f7f7;
+  font:14px/1.5 "Segoe UI Variable Text","PingFang SC","Microsoft YaHei UI",sans-serif;
+}
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --paper:#1c252e; --base:#151d25; --text:#e9f1f4; --sub:#adbec8; --furthest:#97aebd;
+  --line:#344553; --rail:#364855; --mark:#71dfc7; --wash:#173e39; --strong:#007e70;
+  --info:#90b8fc; --info-bg:#223b59; --warn:#f8c469; --warn-bg:#47351f;
+  --risk:#ffa3aa; --risk-bg:#4b2a31; --focus:#68c7c0; --tint:#202f38;
+}
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body { margin:0; background:var(--base); color:var(--text) }
+button,input,textarea,select { font:inherit; color:inherit }
+button,select { cursor:pointer }
+button:disabled { opacity:.52; cursor:default }
+button { display:inline-flex; align-items:center; justify-content:center; padding:7px 11px; border:1px solid var(--line); background:var(--paper); gap:6px; border-radius:7px; font-weight:550; line-height:1.35 }
+button:not(:disabled):hover { color:var(--mark); background:var(--wash); border-color:var(--mark) }
+button:focus-visible,select:focus-visible,input:focus,textarea:focus { outline:2px solid var(--focus); outline-offset:2px }
+input,textarea,select { border:1px solid var(--line); border-radius:7px; min-width:0; background:var(--paper); padding:8px 10px }
+input::placeholder,textarea::placeholder { color:var(--furthest); opacity:1 }
+h1,h2,h3,p { margin:0 }
+h1 { font-size:24px; line-height:1.35; font-weight:680; letter-spacing:.01em }
+h2 { font-size:17px; font-weight:650 }
+h3 { font-size:15px; font-weight:620 }
+svg { width:17px; height:17px; display:block; flex:none }
+main { max-width:1250px; margin:auto; padding:clamp(16px,2.7vw,36px) }
+header,.brand,.toolbar,.identity,.sync,.utilities,.actions,.line,.field,.meta,.title,.stage { display:flex; align-items:center }
+header,.toolbar,.line,.field { justify-content:space-between; gap:12px }
+header { margin-bottom:24px }
+.brand { gap:13px }
+.logo { color:white; background:var(--strong); border-radius:12px; display:grid; place-items:center; height:46px; width:46px; flex:none }
+.logo svg { height:31px; width:31px }
+.brand p { font-size:13px; margin-top:3px; color:var(--sub) }
+.sync,.meta,.field span,footer { color:var(--sub); font-size:12px }
+.sync { gap:9px; flex:none }
+#sync { display:inline-flex; align-items:center; gap:6px }
+#sync::before { content:""; background:var(--mark); width:6px; height:6px; border-radius:50% }
+#sync.stale::before { background:var(--risk) }
+#refresh { padding:7px }
+#refresh[data-busy] svg { animation:spin 1s linear infinite }
+@keyframes spin { to { transform:rotate(360deg) } }
+.workspace { display:grid; align-items:start; grid-template-columns:minmax(300px,32%) minmax(0,1fr); gap:clamp(20px,3vw,40px) }
+.composer,.sheet { border:1px solid var(--line); border-radius:13px; background:var(--paper) }
+.composer { padding:21px }
+.composer h2 { display:flex; gap:9px; align-items:center }
+.composer h2 svg { color:var(--mark); width:20px; height:20px }
+fieldset { border:0; padding:0; min-width:0; margin:0 }
+.field { margin:18px 0 7px; line-height:1.4; gap:2px; flex-wrap:wrap }
+.field label { font-weight:590; font-size:13px }
+input,textarea { width:100%; display:block }
+textarea { resize:vertical; min-height:107px; height:clamp(124px,22vh,218px); line-height:1.65 }
+#ticket { font-variant-numeric:tabular-nums }
+#ticket[aria-invalid=true],textarea[aria-invalid=true] { border-color:var(--risk) }
+#count { font-variant-numeric:tabular-nums }
+#count.over,#formError { color:var(--risk) }
+#formError { margin-top:9px; font-size:13px }
+#create { width:100%; padding:11px; color:white; background:var(--strong); border-color:transparent; margin-top:18px }
+#create:not(:disabled):hover { filter:brightness(1.1) }
+footer { display:flex; align-items:flex-start; gap:7px; margin-top:13px; line-height:1.6 }
+footer svg { width:15px; height:15px; margin-top:2px }
+.board { min-width:0 }
+.toolbar { flex-wrap:wrap; min-height:36px; margin:3px 0 14px }
+.title { gap:8px }
+#total { color:var(--sub); font-size:13px; font-variant-numeric:tabular-nums }
+.utilities { gap:8px; min-width:0 }
+.utilities input,.utilities select { font-size:13px; line-height:1.4; height:34px }
+.utilities select { max-width:45%; padding:6px 7px }
+.search { position:relative; min-width:0 }
+.search svg { position:absolute; top:9px; left:10px; color:var(--sub) }
+.search input { padding-left:33px; width:185px; max-width:100% }
+.sheet { overflow:hidden }
+.item { padding:17px 19px; --tone:var(--sub); --fill:var(--base) }
+.item+.item { border-top:1px solid var(--line) }
+.item:hover { background:color-mix(in srgb,var(--tint) 45%,var(--paper)) }
+.item.running { --tone:var(--info); --fill:var(--info-bg) }
+.item.approval { --tone:var(--warn); --fill:var(--warn-bg) }
+.item.blocked { --tone:var(--risk); --fill:var(--risk-bg) }
+.item.completed { --tone:var(--mark); --fill:var(--wash) }
+.identity { flex-wrap:wrap; gap:6px 11px; min-width:0 }
+.identity h3 { font-family:"Cascadia Mono","SFMono-Regular",Consolas,monospace; overflow-wrap:anywhere; letter-spacing:-.01em }
+.tag { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:5px; color:var(--tone); background:var(--fill); font-size:12px; font-weight:570 }
+.tag svg { width:14px; height:14px }
+.actions { gap:5px; flex:none }
+.actions button { font-size:13px; padding:6px 10px }
+.actions .pause { border-color:transparent; background:transparent; color:var(--sub) }
+.actions svg { width:15px; height:15px }
+.actions .open svg { width:13px; height:13px }
+.approval .open { background:var(--wash); color:var(--mark); border-color:transparent }
+.meta { margin-top:8px; gap:6px 13px; flex-wrap:wrap }
+.stage { font-weight:550; color:var(--text); font-size:13px; gap:7px }
+time { margin-left:auto; font-variant-numeric:tabular-nums }
+.track { margin-top:13px; display:flex; gap:4px }
+.track i { height:4px; flex:1; border-radius:1.5px; background:var(--rail) }
+.track .done { background:var(--mark) }
+.track .now { background:var(--tone) }
+#empty { text-align:center; padding:44px 14px }
+#empty h3 { margin-bottom:5px }
+#empty p { font-size:13px; color:var(--sub); line-height:1.7; max-width:32em; margin:auto }
+#empty svg { color:var(--mark); height:34px; width:34px; margin:0 auto 16px }
+#clear { font-size:13px; margin-top:16px }
+#message { padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:13px; color:var(--mark); background:var(--wash); overflow-wrap:anywhere }
+#message.error { color:var(--risk); background:var(--risk-bg) }
+.guide { padding:22px 0 0 }
+.guide h3 { color:var(--sub); font-size:13px }
+.guide ol { margin:13px 0 0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(3,1fr); gap:16px }
+.guide li { border-top:2px solid var(--line); font-size:12px; padding-top:13px; color:var(--sub); position:relative }
+.guide li::before { position:absolute; content:""; top:-5px; left:0; width:8px; height:8px; background:var(--mark); border-radius:50% }
+.guide b { display:block; color:var(--text); margin-bottom:4px; font-size:13px }
+@media(max-width:930px){
+  .toolbar { margin-top:0 }
+  .utilities { flex:1 0 280px; max-width:100% }
+  .search { flex:1 }
+  .search input { width:100% }
+  .item { padding:14px }
+  .actions button { padding:6px 7px }
+  .actions .pause span { display:none }
+  .workspace { gap:16px }
+}
+@media(max-width:760px){
+  main { max-width:630px }
+  .workspace { grid-template-columns:minmax(0,1fr); gap:22px }
+  header { margin-bottom:19px }
+  h1 { font-size:21px }
+  .brand p,#sync { display:none }
+  .logo { height:36px; width:36px; border-radius:9px }
+  .logo svg { height:25px; width:25px }
+  .composer { padding:16px }
+  textarea { height:111px }
+  .field { margin-top:14px }
+}
+@media(max-width:450px){
+  main { padding:12px }
+  .line { gap:5px }
+  .identity { align-items:flex-start; flex-direction:column }
+  .utilities { flex-basis:100% }
+  .guide ol { grid-template-columns:1fr; gap:9px }
+  .guide li { border:0; padding:0 0 0 16px }
+  .guide li::before { top:6px }
+  .meta { gap:4px 8px }
+}
+@media(prefers-reduced-motion:reduce){#refresh[data-busy] svg { animation:none }}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+          <path d="M8 11v10m0-3h6c6 0 10-3 10-7"/>
+          <circle cx="8" cy="7" r="3.3"/><circle cx="8" cy="25" r="3.3"/>
+          <circle cx="24" cy="7" r="3.3" stroke="#c4f597"/>
+        </svg>
+      </div>
+      <div><h1 data-t="title"></h1><p data-t="subtitle"></p></div>
+    </div>
+    <div class="sync"><span id="sync"></span><button type="button" id="refresh" data-icon="refresh" data-label="refresh"></button></div>
+  </header>
+
+  <div class="workspace">
+    <div class="composer" role="form" aria-labelledby="composer-title">
+      <fieldset>
+        <h2 id="composer-title" data-icon="pen"><span data-t="new"></span></h2>
+        <div class="field"><label for="ticket" data-t="ticket"></label><span data-t="optional"></span></div>
+        <input id="ticket" spellcheck="false" autocomplete="off" data-placeholder="ticketHint">
+        <div class="field"><label for="intake" data-t="intake"></label><span id="count"></span></div>
+        <textarea id="intake" data-placeholder="example" required aria-describedby="count"></textarea>
+        <p id="formError" role="alert" hidden></p>
+        <button id="create" type="button" data-icon="plus"><span data-t="create"></span></button>
+        <footer data-icon="lock"><span data-t="trust"></span></footer>
+      </fieldset>
+    </div>
+    <div class="board">
+      <div class="toolbar">
+        <div class="title"><h2 data-t="runs"></h2><span id="total"></span></div>
+        <div class="utilities">
+          <label class="search" data-icon="search"><input id="search" type="search" data-placeholder="search" data-label="search"></label>
+          <select id="filter" data-label="filter"></select>
+        </div>
+      </div>
+      <p id="message" role="status" hidden></p>
+      <div class="sheet">
+        <div id="list"></div>
+        <div id="empty">
+          <span data-icon="layers"></span>
+          <h3 id="emptyTitle"></h3><p id="emptyHint"></p>
+          <button id="clear" type="button" data-t="clear" hidden></button>
+        </div>
+      </div>
+      <section class="guide">
+        <h3 data-t="checkpoints"></h3>
+        <ol>
+          <li><b data-t="specGate"></b><span data-t="specHint"></span></li>
+          <li><b data-t="designGate"></b><span data-t="designHint"></span></li>
+          <li><b data-t="evidence"></b><span data-t="evidenceHint"></span></li>
+        </ol>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  'use strict'
+  const host = window.ark
+  const api = host?.code
+  const english = host?.locale === 'en'
+  const lang = english ? 'en' : 'zh-CN'
+  const strings = {
+    title: ['研发流程', 'Development workflow'],
+    subtitle: ['跟进每张工单的需求、实现与验收。', 'Track each ticket from requirements to review.'],
+    new: ['新建工单', 'New ticket'],
+    ticket: ['工单号', 'Ticket ID'],
+    optional: ['选填', 'Optional'],
+    ticketHint: ['留空自动生成', 'Auto-generated if blank'],
+    intake: ['需求描述', 'Requirements'],
+    example: ['例如，资讯列表支持按来源筛选。清空筛选后，恢复全部资讯。', 'For example, filter the news list by source. Clearing the filter should restore the full list.'],
+    create: ['选择项目并创建', 'Choose project and create'],
+    trust: ['在 ark 中选择项目并确认授权。请勿填写密钥或其他敏感信息。', 'Choose a project and review access in ark. Keep secrets out of the ticket.'],
+    runs: ['工单列表', 'Tickets'],
+    refresh: ['刷新工单', 'Refresh tickets'],
+    filter: ['筛选工单状态', 'Filter by status'],
+    search: ['搜索工单号', 'Search by ticket ID'],
+    clear: ['清除筛选', 'Clear filters'],
+    loading: ['正在加载工单…', 'Loading tickets…'],
+    offline: ['同步中断', 'Out of sync'],
+    synced: ['自动同步', 'Auto-sync on'],
+    all: ['全部状态', 'All statuses'],
+    running: ['进行中', 'Running'],
+    approval: ['待确认', 'Awaiting approval'],
+    paused: ['已暂停', 'Paused'],
+    blocked: ['需处理', 'Blocked'],
+    completed: ['已完成', 'Completed'],
+    spec: ['需求规格', 'Requirements'],
+    context: ['代码调研', 'Code research'],
+    design: ['方案设计', 'Design'],
+    implement: ['代码实现', 'Implementation'],
+    verify: ['验收验证', 'Verification'],
+    review: ['代码审查', 'Review'],
+    fix: ['问题修复', 'Fixes'],
+    done: ['流程结束', 'Finished'],
+    version: ['第 {n} 版', 'Rev. {n}'],
+    progress: ['任务 {n}/{total}', 'Task {n}/{total}'],
+    fixes: ['修复 {n}/{total} 轮', 'Fix round {n}/{total}'],
+    open: ['查看详情', 'Details'],
+    inspect: ['查看并确认', 'Review'],
+    resolve: ['查看并处理', 'Inspect'],
+    pause: ['暂停', 'Pause'],
+    empty: ['还没有工单', 'No tickets yet'],
+    emptyHint: ['填写需求，选择项目后，第一份需求规格会在这里等待你确认。', 'Describe a change and select a project. Return here to review its requirements.'],
+    noMatch: ['没有匹配的工单', 'No matching tickets'],
+    noMatchHint: ['修改工单号或清除筛选。', 'Try another ID or clear your filters.'],
+    checkpoints: ['工单如何推进', 'How a ticket progresses'],
+    specGate: ['确认需求', 'Approve requirements'],
+    specHint: ['核对范围和验收条件，提出需要澄清的问题。', 'Review the scope and acceptance criteria.'],
+    designGate: ['确认设计', 'Approve design'],
+    designHint: ['检查任务与文件范围，确认后才开始实施。', 'Check the tasks and files before work begins.'],
+    evidence: ['查看验收结果', 'Check results'],
+    evidenceHint: ['在工单详情查看验证记录、审查意见与修复情况。', 'Open details for verification, review and fixes.'],
+    badTicket: ['工单号限 1 至 64 位，仅支持英文字母、数字、连字符和下划线。', 'Use 1–64 letters (A–Z), numbers, hyphens or underscores.'],
+    badIntake: ['请填写 1 至 4000 个字符的需求描述。', 'Enter 1–4,000 characters of requirements.'],
+    created: ['工单 {ticket} 已创建。', 'Ticket {ticket} created.'],
+    pausedNotice: ['已暂停工单 {ticket}。在详情中可以恢复。', 'Ticket {ticket} paused. Open details to resume.'],
+    unsupported: ['当前宿主不支持 Code 工单。请更新 ark 并重新打开。', 'Code tickets are unavailable. Update ark and reopen this app.'],
+    listError: ['工单列表未能同步。请刷新或重新打开应用。', 'Could not sync tickets. Refresh or reopen this app.'],
+    createError: ['未能确认创建结果。请先刷新列表，检查工单号和项目授权。', 'Could not confirm creation. Refresh the list and check the ticket ID and project access.'],
+    actionError: ['操作未完成。请刷新后查看工单的最新状态。', 'Action incomplete. Refresh to check the current status.'],
+    denied: ['操作未获授权。请在 ark 中核对权限。', 'Access declined. Check permissions in ark.'],
+    unknown: ['待核对', 'Check details']
+  }
+  const paths = {
+    refresh: 'M20 10a8 8 0 0 0-13.7-4L4 8m0-5v5h5M4 14a8 8 0 0 0 13.7 4l2.3-2m0 5v-5h-5',
+    pen: 'M5 19l1-5L17 3l4 4L10 18zM14 6l4 4M14 20h7',
+    plus: 'M5 12h14M12 5v14',
+    lock: 'M7 10V7a5 5 0 0 1 10 0v3M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2M12 14v3',
+    search: 'M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5 5',
+    running: 'M3 12a9 9 0 1 1 9 9M12 7v5l4 2',
+    approval: 'M12 3a9 9 0 1 1-9 9 9 9 0 0 1 9-9M12 7v6l-3 2',
+    paused: 'M8 5v14M16 5v14',
+    blocked: 'M12 3L2 21h20zM12 10v4m0 3v.2',
+    completed: 'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M8 12l3 3 5-6',
+    arrow: 'M9 5l7 7-7 7',
+    layers: 'M3 7l9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5'
+  }
+  const $ = id => document.getElementById(id)
+  const t = (key, vars = {}) => (strings[key] || strings.unknown)[+english]
+    .replace(/\{(\w+)\}/g, (_, name) => vars[name])
+  const stages = ['spec', 'context', 'design', 'implement', 'verify', 'review', 'done']
+  const states = ['approval', 'running', 'blocked', 'paused', 'completed']
+  const validTicket = /^[a-zA-Z0-9_-]{1,64}$/
+  const timestamp = new Intl.DateTimeFormat(lang, {
+    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  })
+  let runs = []
+  let loaded = false
+  let busy = false
+  let refreshing = false
+  let generation = 0
+  let noticeKey = ''
+  const supported = ['list', 'create', 'open', 'pause'].every(method => typeof api?.[method] === 'function')
+
+  function icon(key) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    for (const [name, value] of Object.entries({
+      viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', 'stroke-width':'1.8',
+      'stroke-linecap':'round', 'stroke-linejoin':'round', 'aria-hidden':'true'
+    })) svg.setAttribute(name, value)
+    const path = document.createElementNS(svg.namespaceURI, 'path')
+    path.setAttribute('d', paths[key] || paths.blocked)
+    svg.append(path)
+    return svg
+  }
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag)
+    if (cls) node.className = cls
+    if (text !== undefined) node.textContent = text
+    return node
+  }
+
+  function notice(key = '', error = false, ticket) {
+    noticeKey = key
+    $('message').hidden = !key
+    $('message').textContent = key ? t(key, { ticket }) : ''
+    $('message').classList.toggle('error', error)
+  }
+
+  function button(run, action) {
+    const pause = action === 'pause'
+    const name = pause ? 'pause' : run.status === 'approval' ? 'inspect'
+      : run.status === 'blocked' ? 'resolve' : 'open'
+    const control = el('button', action)
+    control.type = 'button'
+    control.setAttribute('aria-label', t(name) + ' ' + run.ticket)
+    if (pause) control.append(icon('paused'))
+    control.append(el('span', '', t(name)))
+    if (!pause) control.append(icon('arrow'))
+    control.disabled = busy
+    control.onclick = () => invoke(action, run.id)
+    return control
+  }
+
+  function row(run) {
+    const status = states.includes(run.status) ? run.status : 'unknown'
+    const stage = run.stage === 'fix' || stages.includes(run.stage) ? run.stage : 'unknown'
+    const item = el('article', 'item ' + status)
+    const line = el('div', 'line')
+    const identity = el('div', 'identity')
+    const tag = el('span', 'tag')
+    tag.append(icon(status), t(status))
+    identity.append(el('h3', '', run.ticket), tag)
+    const actions = el('div', 'actions')
+    if (status === 'running') actions.append(button(run, 'pause'))
+    actions.append(button(run, 'open'))
+    line.append(identity, actions)
+
+    const meta = el('div', 'meta')
+    meta.append(el('span', 'stage', t(stage)))
+    if (run.revision > 0) meta.append(el('span', '', t('version', { n: run.revision })))
+    if (run.task_count > 0 && ['implement','verify','review','fix'].includes(stage)) {
+      const n = Math.min(run.task_index + 1, run.task_count)
+      meta.append(el('span', '', t('progress', { n, total:run.task_count })))
+    }
+    if (run.fixes > 0) {
+      meta.append(el('span', '', t('fixes', { n:run.fixes, total:run.max_fixes })))
+    }
+    const date = new Date(run.updated_at)
+    if (Number.isFinite(date.getTime())) {
+      const time = el('time', '', timestamp.format(date))
+      time.dateTime = date.toISOString()
+      time.title = date.toLocaleString(lang)
+      meta.append(time)
+    }
+    const track = el('div', 'track')
+    track.setAttribute('aria-hidden', 'true')
+    const current = stage === 'fix' ? stages.indexOf('review') : stages.indexOf(stage)
+    for (let i = 0; i < stages.length-1; i++) {
+      track.append(el('i', i < current ? 'done' : i === current ? 'now' : ''))
+    }
+    item.append(line, meta, track)
+    return item
+  }
+
+  function render() {
+    const status = $('filter').value
+    const query = $('search').value.trim().toLowerCase()
+    const visible = runs.filter(run => (!status || run.status === status) && run.ticket.toLowerCase().includes(query))
+    const filtering = !!query || !!status
+    $('total').textContent = loaded ? (filtering ? visible.length + ' / ' : '') + runs.length : ''
+    $('list').replaceChildren(...visible.map(row))
+    $('empty').hidden = visible.length > 0
+    $('clear').hidden = !filtering
+    $('emptyTitle').textContent = t(!loaded ? (refreshing ? 'loading' : 'offline') : filtering ? 'noMatch' : 'empty')
+    $('emptyHint').textContent = loaded ? t(filtering ? 'noMatchHint' : 'emptyHint') : ''
+  }
+
+  function resetFilters() {
+    $('filter').value = ''
+    $('search').value = ''
+    render()
+  }
+
+  async function refresh(manual = false) {
+    if (!supported || busy || refreshing || document.hidden) return
+    const epoch = generation
+    refreshing = true
+    if (manual || !loaded) $('refresh').setAttribute('data-busy', '')
+    if (!loaded) $('emptyTitle').textContent = t('loading')
+    try {
+      const result = await api.list()
+      if (generation !== epoch) return
+      const next = result.slice().sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+      const changed = !loaded || JSON.stringify(next) !== JSON.stringify(runs)
+      loaded = true
+      runs = next
+      $('sync').textContent = t('synced')
+      $('sync').classList.remove('stale')
+      if (noticeKey === 'listError') notice()
+      if (changed) render()
+    } catch {
+      if (epoch !== generation) return
+      $('sync').textContent = t('offline')
+      $('sync').classList.add('stale')
+      notice('listError', true)
+      if (!loaded) $('emptyTitle').textContent = t('offline')
+    } finally {
+      refreshing = false
+      $('refresh').removeAttribute('data-busy')
+      if (generation !== epoch && !busy) void refresh()
+    }
+  }
+
+  function pending(value) {
+    busy = value
+    document.querySelector('fieldset').disabled = value || !supported
+    $('refresh').disabled = value || !supported
+    for (const control of document.querySelectorAll('.actions button')) control.disabled = value
+  }
+
+  async function invoke(action, params) {
+    if (busy || !supported) return
+    generation++
+    pending(true)
+    notice()
+    try {
+      const result = await api[action](params)
+      if (!result) return
+      runs = [result, ...runs.filter(run => run.id !== result.id)]
+      loaded = true
+      if (action === 'create') {
+        $('ticket').value = ''
+        $('intake').value = ''
+        input()
+        resetFilters()
+        notice('created', false, result.ticket)
+      } else {
+        render()
+        if (action === 'pause' && result.status === 'paused') notice('pausedNotice', false, result.ticket)
+      }
+    } catch (error) {
+      const fallback = action === 'create' ? 'createError' : 'actionError'
+      notice(error?.code === 'denied' ? 'denied' : fallback, true)
+    } finally {
+      pending(false)
+      void refresh()
+    }
+  }
+
+  function input() {
+    const count = Array.from($('intake').value).length
+    $('count').textContent = count + ' / 4000'
+    $('count').classList.toggle('over', count > 4000)
+    $('formError').hidden = true
+    $('ticket').removeAttribute('aria-invalid')
+    $('intake').removeAttribute('aria-invalid')
+  }
+
+  function submit(event) {
+    event.preventDefault()
+    if (busy || !supported) return
+    let ticket = $('ticket').value.trim()
+    const intake = $('intake').value.trim()
+    const invalid = ticket && !validTicket.test(ticket)
+    if (invalid || !intake || Array.from($('intake').value).length > 4000) {
+      const field = $(invalid ? 'ticket' : 'intake')
+      field.setAttribute('aria-invalid', 'true')
+      $('formError').textContent = t(invalid ? 'badTicket' : 'badIntake')
+      $('formError').hidden = false
+      field.focus()
+      return
+    }
+    if (!ticket) {
+      ticket = 'FLOW-' + new Date().toISOString().slice(2,10).replaceAll('-', '') + '-'
+        + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().padStart(6,'0')
+      $('ticket').value = ticket
+    }
+    void invoke('create', { ticket, intake })
+  }
+
+  document.documentElement.lang = lang
+  document.documentElement.dataset.theme = host?.theme === 'dark' ? 'dark' : 'light'
+  document.title = t('title')
+  for (const node of document.querySelectorAll('[data-t]')) node.textContent = t(node.dataset.t)
+  for (const node of document.querySelectorAll('[data-placeholder]')) node.placeholder = t(node.dataset.placeholder)
+  for (const node of document.querySelectorAll('[data-label]')) {
+    node.setAttribute('aria-label', t(node.dataset.label))
+    node.title = t(node.dataset.label)
+  }
+  for (const node of document.querySelectorAll('[data-icon]')) node.prepend(icon(node.dataset.icon))
+  for (const key of ['all', ...states]) $('filter').add(new Option(t(key), key === 'all' ? '' : key))
+  // The application sandbox permits scripts, but not native form submission.
+  $('create').onclick = submit
+  $('intake').onkeydown = event => {
+    if (!event.isComposing && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) submit(event)
+  }
+  $('ticket').oninput = $('intake').oninput = input
+  $('search').oninput = $('filter').onchange = render
+  $('refresh').onclick = () => refresh(true)
+  $('clear').onclick = resetFilters
+  input()
+  render()
+  pending(false)
+  if (!supported) {
+    notice('unsupported', true)
+  } else {
+    void refresh()
+    const timer = window.setInterval(() => refresh(), 2500)
+    document.addEventListener('visibilitychange', () => refresh())
+    window.addEventListener('pagehide', () => window.clearInterval(timer), { once:true })
+  }
+})()
+</script>
+</body>
+</html>

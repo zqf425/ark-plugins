@@ -46,6 +46,90 @@ class Cases(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "source"):
             generate(self.root)
 
+    def code_app(self):
+        listing = self.app / "listing.json"
+        save(listing, dict(json.loads(listing.read_bytes()), min_ark_version="0.4.9"))
+        self.manifest["permissions"] = ["code.session"]
+        folder = "skills/demo"
+        roles = {role: f"{folder}/agents/{role}.md"
+                 for role in ("spec", "context", "design", "implement", "review", "fix")}
+        code = dict(skill=f"{folder}/SKILL.md", roles=roles, max_fixes=3, run_directory=".demo/runs")
+        self.manifest["code"] = code
+        for path in (code["skill"], *roles.values()):
+            output = self.src / path
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_bytes(b"Read the current task only.\n")
+        return code
+
+    def test_code_session_includes_only_declared_files_and_matches_source(self):
+        code = self.code_app()
+        (self.src / "extra.md").write_bytes(b"private")
+        self.pack()
+        with zipfile.ZipFile(self.app / "package.zip") as bundle:
+            self.assertEqual(set(bundle.namelist()),
+                             {"plugin.json", "index.html", code["skill"], *code["roles"].values()})
+        self.assertEqual(generate(self.root)["plugins"][0]["permissions"], ["code.session"])
+        (self.src / code["roles"]["review"]).write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "source differs"):
+            generate(self.root)
+
+    def test_code_session_rejects_invalid_limits_paths_and_roles(self):
+        from validate import assets
+        for changes in ({"max_fixes": 4}, {"max_fixes": -1}, {"max_fixes": True}, {"max_fixes": 2.0},
+                        {"run_directory": "../runs"}, {"run_directory": ".other/records"},
+                        {"skill": "secrets.md"}, {"roles": {}}, {"other": True}):
+            self.code_app().update(changes)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                assets(self.manifest, set())
+        for role, path in (("fix", "skills/demo/agents/spec.md"), ("other", "skills/demo/agents/other.md"),
+                           ("spec", "../spec.md"), ("design", "skills/else/agents/design.md")):
+            self.code_app()["roles"][role] = path
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                assets(self.manifest, set())
+
+    def test_code_session_cannot_be_combined_with_other_capabilities(self):
+        from validate import assets
+        self.code_app()
+        for changes in ({"permissions": []}, {"permissions": ["agent.run", "code.session"]},
+                        {"code": None}, {"agent": {"actions": []}},
+                        {"ui": {"pages": self.manifest["ui"]["pages"] * 2}},
+                        {"tools": []}, {"provision": {}}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                assets(dict(self.manifest, **changes), set())
+        del self.manifest["code"]
+        with self.assertRaises(ValueError):
+            assets(self.manifest, set())
+
+    def test_code_session_limits_apply_to_each_role(self):
+        code = self.code_app()
+        role = self.src / code["roles"]["fix"]
+        role.write_bytes(b"x" * 8192)
+        self.pack()
+        generate(self.root)
+        for bad in (b"x" * 8193, b" \n", b"broken\0file"):
+            role.write_bytes(bad)
+            self.pack()
+            with self.assertRaises(ValueError):
+                generate(self.root)
+        role.unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.pack()
+
+    def test_code_area_and_client_version_are_safe(self):
+        from validate import assets
+        code = self.code_app()
+        code["run_directory"] = ".demo-tickets/runs"
+        assets(self.manifest, set())
+        self.pack()
+        listing = self.app / "listing.json"
+        save(listing, dict(json.loads(listing.read_bytes()), min_ark_version="0.4.8"))
+        with self.assertRaisesRegex(ValueError, "0.4.9"):
+            generate(self.root)
+        for slug in ("git", "ark-tools", "env", "gnupg", "local", "codex", "worktrees"):
+            code["run_directory"] = f".{slug}/runs"
+            with self.subTest(slug=slug), self.assertRaisesRegex(ValueError, "run directory"):
+                assets(self.manifest, set())
+
     def test_source_manifest_must_match_the_publication(self):
         save(self.src / "plugin.json", dict(self.manifest, version="1.0.9"))
         with self.assertRaisesRegex(ValueError, "source manifest"):

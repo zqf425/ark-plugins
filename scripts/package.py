@@ -6,12 +6,16 @@ from pathlib import Path
 import re
 import zipfile
 
+from validate import code_files
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def package(source, destination):
     manifest = json.loads((source / "plugin.json").read_text(encoding="utf-8"))
     paths = {"plugin.json"}
+    if "code" in manifest or "code.session" in manifest.get("permissions", []):
+        paths.update(code_files(manifest))
     paths.update(page["bundle"] for page in manifest["ui"]["pages"])
     paths.update(action["prompt"] for action in manifest.get("agent", {}).get("actions", []))
     buffer = io.BytesIO()

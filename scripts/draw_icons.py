@@ -1,4 +1,4 @@
-"""Render the three original reference icons using simple geometric primitives."""
+"""Render the original reference icons using simple geometric primitives."""
 from pathlib import Path
 import struct
 import zlib
@@ -43,7 +43,15 @@ def paint(name, start, end, accent):
         return tuple(round(a*(1-k) + b*k) for a, b in zip(start, end))
 
     rect(0, 0, 64, 64, 15, gradient)
-    if name == "free-vpn":
+    if name == "ai-flow":
+        line(18, 21, 18, 42, 2.7, WHITE)
+        line(18, 36, 30, 36, 2.7, WHITE)
+        shape((28, 20, 50, 39), lambda x,y: x >= 30 and y >= 20
+              and abs(((x-30)**2 + (y-20)**2)**0.5-16) <= 2.7, WHITE)
+        for x, y, ink in ((18,15, WHITE), (18,49, WHITE), (46,15, accent)):
+            circle(x, y, 8.5, ink)
+            circle(x, y, 3.5, gradient)
+    elif name == "free-vpn":
         circle(32, 32, 21, WHITE)
         circle(32, 32, 17.5, gradient)
         for a, b in [((14, 32), (29, 23)), ((29, 23), (36, 41)), ((36, 41), (50, 30))]:
@@ -85,7 +93,12 @@ def paint(name, start, end, accent):
     (ROOT / "plugins" / name / "icon.png").write_bytes(png)
 
 
+def flow():
+    paint("ai-flow", (13, 150, 123), (4, 83, 83), (196, 245, 151))
+
+
 if __name__ == "__main__":
+    flow()
     paint("free-vpn", (19, 160, 147), (7, 77, 101), (187, 254, 115))
     paint("news", (251, 158, 75), (185, 53, 47), (255, 218, 136))
     paint("brief-lab", (123, 102, 225), (61, 47, 138), (255, 217, 102))

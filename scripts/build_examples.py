@@ -1,4 +1,4 @@
-"""Rebuild or verify the three bundled apps. Run only on a trusted checkout."""
+"""Rebuild or verify the bundled apps. Run only on a trusted checkout."""
 import argparse
 from pathlib import Path
 import re
@@ -69,6 +69,8 @@ def build(args, tmp):
         news = plugins / "news/source"
         vpn = plugins / "free-vpn/source"
     sources = {"brief-lab": draft, "news": news, "free-vpn": build_vpn(vpn, tmp / "vpn", args.offline)}
+    # The Code workflow is maintained in this repository only.
+    sources["ai-flow"] = plugins / "ai-flow/source"
     for slug, source in sources.items():
         release = plugins / slug
         if args.check:

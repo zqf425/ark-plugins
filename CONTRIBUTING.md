@@ -45,10 +45,20 @@ python scripts/package.py demo-note plugins/demo-note/source/dist
 
 - 目前收录 `kind` 为 `ui_page` 的应用，使用独立的 `/apps/` 路由、带插件 ID 前缀的页面 ID 和单文件 HTML。各插件的页面 ID 和路由均须唯一。
 - 请使用自己的插件 ID。`ark.builtin.` 前缀及 `ark.memory.core` 由宿主保留。插件版本和最低 ark 版本均使用完整三段版本号，可带预发布后缀，长度上限 64 个字符。
-- 清单和 ZIP 都必须列出同一组实际权限。索引自动从清单读取 `permissions`，省略时为空数组。支持 `agent.run`、`network.readPublicSources`、`storage.private`、`files.export`、`clipboard.write`。使用任务时需申请 `agent.run`。任务仅支持空工具表或 `web_search`。
+- 清单和 ZIP 都必须列出同一组实际权限。索引自动从清单读取 `permissions`，省略时为空数组。普通页面支持 `agent.run`、`network.readPublicSources`、`storage.private`、`files.export`、`clipboard.write`。使用普通任务时需申请 `agent.run`，工具表仅支持空列表或 `web_search`。Code 工单使用下述独立授权。
 - 每包最多 8 个页面、16 个任务。单页最多 2 MiB，页面总计最多 4 MiB。每个提示文件最多 8128 字节。资源路径使用相对路径和正斜线，禁止链接、越界路径和重复文件名。
 - 每个路径最多 24 段。请避开 Windows 设备名和宿主保留路径，包括 `memories/`、`memories.index`、`provision-state.json`、`.disabled` 及 `.ark-` 开头的宿主管理文件。
 - 安装包最多 16 MiB，解压后最多 32 MiB、1024 个文件，仅支持 Stored 和 Deflate。不要加入依赖目录、源码工程、用户数据、密钥、系统状态、截图或发布说明。代码使用的第三方许可请随页面正确保留。
+
+### Code 工单应用
+
+参考[研发流程清单](plugins/ai-flow/source/plugin.json)和[完整源码](plugins/ai-flow/source/)。发布前请说明项目授权、模型输入、测试命令及文件改动的风险，并核对包内每份角色指令。
+
+- 最低 ark 版本为 `0.4.9`。保留单独一个 `ui_page` 页面，权限仅有 `code.session`。不得混用 `agent`、外部工具或其他额外授权。
+- 顶层 `code` 对象仅包含 `skill`、`roles`、`max_fixes` 和 `run_directory`。技能入口固定为 `skills/<slug>/SKILL.md`。`roles` 是包含 `spec`、`context`、`design`、`implement`、`review`、`fix` 的对象，每个值为 `skills/<slug>/agents/<角色名>.md`，与入口位于同一技能目录。
+- 七份指令文件均为非空 UTF-8 无 BOM 文本，单份最多 8192 字节。打包器按声明收录，校验器逐份对照源码和 ZIP。不要复制个人技能目录、历史工单或机器配置。
+- `max_fixes` 为 0 到 3 的整数。工单目录格式为 `.<名称>/runs`，名称和技能目录名都以小写英文字母或数字开头，至多 64 位，可包含小写字母、数字、连字符和下划线。工单目录须避开宿主保留名，详见[静态校验规则](scripts/validate.py)。
+- 决定是否批准、选择项目和授权命令的操作归 ark 宿主。请使用可信测试项目验证拒绝、暂停和恢复路径。应用内的提示文字不能代替宿主授权。
 
 ## 3. 验证和提交
 
@@ -85,16 +95,16 @@ python -I -B scripts/catalog.py --write --revision "$(git rev-parse HEAD)"
 python -I -B scripts/catalog.py
 ```
 
-## 5. 在本仓库复现三款示例
+## 5. 在本仓库复现四款示例
 
-[免费节点助手](plugins/free-vpn/source/)、[资讯速览](plugins/news/source/)和[摘要草稿](plugins/brief-lab/source/)的源码均在仓库内。仅在已审核、可信的工作副本执行以下命令。构建需要 Node.js 22+、npm 和 Python 3.11+。
+[研发流程](plugins/ai-flow/source/)、[免费节点助手](plugins/free-vpn/source/)、[资讯速览](plugins/news/source/)和[摘要草稿](plugins/brief-lab/source/)的源码均在仓库内。仅在已审核、可信的工作副本执行以下命令。构建需要 Node.js 22+、npm 和 Python 3.11+。
 
 ```sh
 python -B scripts/build_examples.py --check
 python -I -B scripts/catalog.py
 ```
 
-`--check` 在临时目录构建免费节点助手，直接打包另两个源目录，并比较每个 ZIP 内的文件名与文件字节。已有完整 npm 缓存时可加 `--offline`。需要更新安装包时，先在 `source/plugin.json` 中调整版本，执行以下命令。
+`--check` 在临时目录构建免费节点助手，直接打包另外三个源目录，并比较每个 ZIP 内的文件名与文件字节。已有完整 npm 缓存时可加 `--offline`。需要更新安装包时，先在 `source/plugin.json` 中调整版本，执行以下命令。
 
 ```sh
 python -B scripts/build_examples.py
@@ -104,4 +114,4 @@ python -I -B scripts/catalog.py
 
 打包脚本只写入清单和其中引用的资源。不同 zlib 版本可能产生不同的压缩字节，提交前应核对变更范围。若只改一款插件，优先按第 2 节单独打包。
 
-首发源码来自 [ark 的原始示例](https://github.com/zqf425/ark/tree/4193781f416181e5c215d20989392e81a162bfb9/examples/plugins)，摘要草稿取自该版本手册。为兼容旧流程，可用 `python -B scripts/build_examples.py /path/to/ark --check` 对比其他可信的 ark 工作副本。
+最初三款应用来自 [ark 的原始示例](https://github.com/zqf425/ark/tree/4193781f416181e5c215d20989392e81a162bfb9/examples/plugins)，摘要草稿取自该版本手册。可用 `python -B scripts/build_examples.py /path/to/ark --check` 对比其他可信的 ark 工作副本。研发流程始终使用本仓库内的源码。

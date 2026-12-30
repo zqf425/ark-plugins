@@ -1,0 +1,36 @@
+{
+  "id": "ark.plugins.ai-flow",
+  "version": "1.0.0",
+  "kind": "ui_page",
+  "capabilities": [
+    "ui_page"
+  ],
+  "permissions": [
+    "code.session"
+  ],
+  "ui": {
+    "pages": [
+      {
+        "id": "ark.plugins.ai-flow.home",
+        "route": "/apps/ai-flow",
+        "title": "研发流程",
+        "title_en": "Development workflow",
+        "placement": "primary_nav",
+        "bundle": "ui/index.html"
+      }
+    ]
+  },
+  "code": {
+    "skill": "skills/ai-flow/SKILL.md",
+    "roles": {
+      "spec": "skills/ai-flow/agents/spec.md",
+      "context": "skills/ai-flow/agents/context.md",
+      "design": "skills/ai-flow/agents/design.md",
+      "implement": "skills/ai-flow/agents/implement.md",
+      "review": "skills/ai-flow/agents/review.md",
+      "fix": "skills/ai-flow/agents/fix.md"
+    },
+    "max_fixes": 3,
+    "run_directory": ".ai-flow/runs"
+  }
+}

@@ -14,7 +14,11 @@ DEVICE = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])", re.ASCII | re.IGNO
 RESERVED = {".disabled", ".ark-package-files.json", ".ark-packages", ".ark-previews",
             "provision-state.json", "provision-state.json.tmp",
             "memories", "memories.index", "memories.index.tmp"}
-PERMISSIONS = {"agent.run", "network.readPublicSources", "storage.private", "files.export", "clipboard.write"}
+PERMISSIONS = {"agent.run", "network.readPublicSources", "storage.private", "files.export",
+               "clipboard.write", "code.session"}
+CODE_ROLES = ("spec", "context", "design", "implement", "review", "fix")
+RESERVED_RUNS = {"ssh", "gnupg", "aws", "azure", "kube", "docker", "config", "local", "cache", "cargo",
+                 "rustup", "npm", "svn", "hg", "idea", "vscode", "codex", "claude", "cursor", "agents", "worktrees"}
 
 
 def check(condition, reason):
@@ -92,8 +96,34 @@ def local_id(value):
           "invalid local id")
 
 
+def code_files(manifest):
+    """Return only the declared, host-bounded Code resources, never arbitrary input paths."""
+    code = manifest.get("code")
+    check(isinstance(code, dict) and set(code) == {"skill", "roles", "max_fixes", "run_directory"},
+          "missing or unexpected Code session fields")
+    check(manifest.get("permissions") == ["code.session"] and "agent" not in manifest
+          and len(manifest["ui"]["pages"]) == 1, "Code sessions need an exclusive page and permission")
+    check(type(code["max_fixes"]) is int and 0 <= code["max_fixes"] <= 3,
+          "Code sessions allow at most three fix attempts")
+    skill = code["skill"]
+    check(isinstance(skill, str), "invalid Code skill")
+    match = re.fullmatch(r"skills/([a-z0-9][a-z0-9_-]{0,63})/SKILL\.md", skill)
+    check(match, "invalid Code skill path")
+    slug = match[1]
+    folder = code["run_directory"]
+    run = isinstance(folder, str) and re.fullmatch(r"\.([a-z0-9][a-z0-9_-]{0,63})/runs", folder)
+    check(run and not run[1].startswith(("git", "ark", "env"))
+          and run[1] not in RESERVED_RUNS, "invalid Code run directory")
+    roles = {key: f"skills/{slug}/agents/{key}.md" for key in CODE_ROLES}
+    check(code["roles"] == roles, "Code role files must match the skill and stage")
+    paths = {path: 8*KIB for path in (skill, *roles.values())}
+    for path in paths:
+        path_name(path, ".md")
+    return paths
+
+
 def assets(manifest, registry):
-    allowed = {"id", "version", "kind", "capabilities", "permissions", "ui", "agent"}
+    allowed = {"id", "version", "kind", "capabilities", "permissions", "ui", "agent", "code"}
     check(manifest.keys() <= allowed, "unreviewed manifest section")
     pid = manifest["id"]
     check(re.fullmatch(r"[a-z0-9_-][a-z0-9._-]{0,127}", pid)
@@ -109,6 +139,8 @@ def assets(manifest, registry):
     check(set(manifest["ui"]) == {"pages"} and isinstance(pages, list)
           and 1 <= len(pages) <= 8, "expected 1 to 8 pages")
     paths = {"plugin.json": 256*KIB}
+    if "code" in manifest or "code.session" in permissions:
+        paths.update(code_files(manifest))
     html_bytes = []
     for page in pages:
         check(page.keys() <= {"id", "route", "title", "title_en", "placement", "icon", "bundle", "required_caps"},

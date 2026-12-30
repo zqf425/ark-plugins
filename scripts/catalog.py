@@ -39,6 +39,8 @@ def listing(directory, registry, *, baseline=False):
     check(manifest["id"] not in registry, "duplicate plugin id")
     registry.add(manifest["id"])
     paths = assets(manifest, registry)
+    if "code" in manifest:
+        check(version(meta["min_ark_version"]) >= version("0.4.9"), "Code sessions require ark 0.4.9 or later")
     data = read(directory / "package.zip", 16*MIB)
     source = directory / "source"
     # A trusted comparison checkout can predate the addition of source trees.
