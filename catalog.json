@@ -1,7 +1,35 @@
 {
   "schema_version": 1,
-  "revision": "3c858af5d371be0e62c85c62e69fbd8df597a0cc",
+  "revision": "2088b5d4d9ff934dcc613b69f56e05674a3a3712",
   "plugins": [
+    {
+      "id": "ark.plugins.ai-flow",
+      "name": "研发流程",
+      "version": "1.0.0",
+      "author": "zqf425",
+      "description": "将需求交给专属 Code 会话，分两次确认规格和设计，按工单跟踪实现、验证与审查。",
+      "category": "开发工具",
+      "tags": [
+        "AI Flow",
+        "Code",
+        "需求",
+        "代码审查"
+      ],
+      "min_ark_version": "0.4.9",
+      "directory": "plugins/ai-flow",
+      "icon": "icon.png",
+      "readme": "README.md",
+      "changelog": "CHANGELOG.md",
+      "screenshots": [
+        "screenshots/dark.png",
+        "screenshots/home.png"
+      ],
+      "package": "package.zip",
+      "sha256": "9bdc1a4fdb1ca92ae4b11c42018a23d1f98c985f2548939e342f06c11669210f",
+      "permissions": [
+        "code.session"
+      ]
+    },
     {
       "id": "ark.plugins.free-vpn",
       "name": "免费节点助手",
