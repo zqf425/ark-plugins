@@ -1,0 +1,24 @@
+{
+  "id": "dev.example.brief",
+  "version": "1.0.0",
+  "kind": "ui_page",
+  "capabilities": ["ui_page"],
+  "permissions": ["storage.private", "agent.run"],
+  "ui": {
+    "pages": [
+      {
+        "id": "dev.example.brief.home",
+        "route": "/apps/brief-lab",
+        "title": "摘要草稿",
+        "title_en": "Brief draft",
+        "placement": "primary_nav",
+        "bundle": "ui/index.html"
+      }
+    ]
+  },
+  "agent": {
+    "actions": [
+      { "id": "summarize", "prompt": "prompts/summarize.md", "tools": [] }
+    ]
+  }
+}

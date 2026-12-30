@@ -1,0 +1,12 @@
+{
+  "name": "免费节点助手",
+  "author": "zqf425",
+  "description": "检索公开分享的免费订阅，在本机去重、筛选，导出 Hiddify 分享链接或 Clash Meta 配置。",
+  "category": "网络工具",
+  "tags": [
+    "订阅",
+    "Hiddify",
+    "Clash Meta"
+  ],
+  "min_ark_version": "0.4.8"
+}

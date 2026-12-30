@@ -1,0 +1,149 @@
+"""Offline checks. Only locally generated inert fixtures are packaged."""
+import json
+import shutil
+import stat
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from catalog import SCRIPTS, compare, encode, generate, run
+from package import package
+
+
+def save(path, obj):
+    path.write_text(json.dumps(obj), encoding="utf-8", newline="\n")
+
+
+class Cases(unittest.TestCase):
+    def setUp(self):
+        sandbox = TemporaryDirectory(dir=SCRIPTS.parent, prefix=".tests-")
+        self.addCleanup(sandbox.cleanup)
+        self.root = Path(sandbox.name)
+        self.src = self.root / "input"
+        self.app = self.root / "plugins/demo"
+        self.src.mkdir()
+        self.app.mkdir(parents=True)
+        self.manifest = dict(id="demo.app", version="1.0.0", kind="ui_page", capabilities=["ui_page"],
+                             ui={"pages": [dict(id="demo.app.home", title="Demo", route="/apps/demo",
+                                                bundle="index.html")]})
+        save(self.app / "listing.json", dict(name="Demo", author="Example", description="Fixture",
+                                           category="Test", tags=[], min_ark_version="0.4.8"))
+        (self.app / "README.md").write_text("Demo", encoding="utf-8")
+        (self.src / "index.html").write_text("<h1>Demo</h1>", encoding="utf-8")
+        self.pack()
+        self.previous = generate(self.root)
+        (self.root / "catalog.json").write_bytes(encode(self.previous))
+
+    def pack(self):
+        save(self.src / "plugin.json", self.manifest)
+        package(self.src, self.app)
+
+    def test_no_optional_assets_or_permissions_required(self):
+        row = self.previous["plugins"][0]
+        self.assertEqual(row["permissions"], [])
+        self.assertEqual(row["screenshots"], [])
+        self.assertNotIn("icon", row)
+        run(self.root)
+        self.pack()
+        self.assertEqual(generate(self.root), self.previous)
+
+    def test_checks_permissions_and_hash_in_index(self):
+        for key, wrong in (("permissions", ["agent.run"]), ("sha256", "0"*64)):
+            altered = generate(self.root)
+            altered["plugins"][0][key] = wrong
+            (self.root / "catalog.json").write_bytes(encode(altered))
+            with self.assertRaisesRegex(ValueError, "differs"):
+                run(self.root)
+
+    def test_metadata_only_change_and_pending_publish(self):
+        baseline = self.root / "base"
+        shutil.copytree(self.root / "plugins", baseline / "plugins")
+        shutil.copyfile(self.root / "catalog.json", baseline / "catalog.json")
+        (self.app / "README.md").write_text("Updated", encoding="utf-8")
+        run(self.root, baseline)
+        self.manifest["version"] = "1.0.1"
+        self.pack()
+        run(self.root, baseline)
+        run(self.root, write=True)
+        run(self.root)
+
+    def test_version_must_advance_for_new_bytes(self):
+        (self.src / "index.html").write_text("different", encoding="utf-8")
+        for value in ("1.0.0", "0.9.99", "1.0.0-rc.2"):
+            self.manifest["version"] = value
+            self.pack()
+            with self.assertRaisesRegex(ValueError, "higher version"):
+                compare(generate(self.root), self.previous)
+        self.manifest["version"] = "1.0.10"
+        self.pack()
+        compare(generate(self.root), self.previous)
+
+    def test_duplicate_id(self):
+        shutil.copytree(self.app, self.app.parent / "another")
+        with self.assertRaisesRegex(ValueError, "duplicate plugin id"):
+            generate(self.root)
+
+    def test_manifest_mismatch(self):
+        self.manifest["permissions"] = ["storage.private"]
+        save(self.app / "plugin.json", self.manifest)
+        with self.assertRaisesRegex(ValueError, "manifest differs"):
+            generate(self.root)
+
+    def test_invalid_permissions(self):
+        for values in (["agent.run", "agent.run"], ["shell.run"]):
+            self.manifest["permissions"] = values
+            self.pack()
+            with self.assertRaisesRegex(ValueError, "permissions"):
+                generate(self.root)
+
+    def test_disallowed_agent_tools(self):
+        (self.src / "run.md").write_text("fixture", encoding="utf-8")
+        self.manifest["agent"] = {"actions": [dict(id="run", tools=["write"], prompt="run.md")]}
+        self.pack()
+        with self.assertRaisesRegex(ValueError, "missing agent.run"):
+            generate(self.root)
+        self.manifest["permissions"] = ["agent.run"]
+        self.pack()
+        with self.assertRaisesRegex(ValueError, "unsupported action"):
+            generate(self.root)
+
+    def test_extra_archive_entry_or_missing_asset(self):
+        with zipfile.ZipFile(self.app / "package.zip", "a") as bundle:
+            bundle.writestr("../unlisted", b"ignored")
+        with self.assertRaisesRegex(ValueError, "unexpected"):
+            generate(self.root)
+        with zipfile.ZipFile(self.app / "package.zip", "w") as bundle:
+            bundle.write(self.app / "plugin.json", "plugin.json")
+        with self.assertRaisesRegex(ValueError, "missing resource"):
+            generate(self.root)
+
+    def test_rejects_symlink_in_zip(self):
+        with zipfile.ZipFile(self.app / "package.zip", "w") as bundle:
+            bundle.write(self.app / "plugin.json", "plugin.json")
+            link = zipfile.ZipInfo("index.html")
+            link.external_attr = (stat.S_IFLNK | 0o777) << 16
+            bundle.writestr(link, b"outside")
+        with self.assertRaisesRegex(ValueError, "unsupported ZIP"):
+            generate(self.root)
+
+    def test_refuses_large_inflated_resources(self):
+        (self.src / "index.html").write_bytes(b"x" * (2*1024**2 + 1))
+        self.pack()
+        with self.assertRaisesRegex(ValueError, "uncompressed"):
+            generate(self.root)
+
+    def test_refuses_invalid_png_or_stale_image_reference(self):
+        (self.app / "icon.png").write_bytes(b"not an image")
+        with self.assertRaisesRegex(ValueError, "PNG"):
+            generate(self.root)
+        (self.app / "icon.png").unlink()
+        (self.app / "README.md").write_text("![view](screenshots/missing.png)", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "local asset"):
+            generate(self.root)
+
+
+if __name__ == "__main__":
+    unittest.main(buffer=True)

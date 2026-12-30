@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "plugins": [
+    {
+      "id": "ark.plugins.free-vpn",
+      "name": "免费节点助手",
+      "version": "1.0.1",
+      "author": "zqf425",
+      "description": "检索公开分享的免费订阅，在本机去重、筛选，导出 Hiddify 分享链接或 Clash Meta 配置。",
+      "category": "网络工具",
+      "tags": [
+        "订阅",
+        "Hiddify",
+        "Clash Meta"
+      ],
+      "min_ark_version": "0.4.8",
+      "directory": "plugins/free-vpn",
+      "icon": "icon.png",
+      "readme": "README.md",
+      "changelog": "CHANGELOG.md",
+      "screenshots": [
+        "screenshots/home.png"
+      ],
+      "package": "package.zip",
+      "sha256": "a1e36221b5da25e466eec40a6b92f9a38824ca93b9189abbfc0eaaf4feb06265",
+      "permissions": [
+        "agent.run",
+        "network.readPublicSources",
+        "storage.private",
+        "files.export",
+        "clipboard.write"
+      ]
+    },
+    {
+      "id": "ark.plugins.news",
+      "name": "资讯速览",
+      "version": "1.0.0",
+      "author": "zqf425",
+      "description": "输入话题，检索近期公开报道，快速查看摘要、来源标题和发布域名。",
+      "category": "资讯阅读",
+      "tags": [
+        "资讯",
+        "搜索",
+        "摘要"
+      ],
+      "min_ark_version": "0.4.8",
+      "directory": "plugins/news",
+      "icon": "icon.png",
+      "readme": "README.md",
+      "changelog": "CHANGELOG.md",
+      "screenshots": [
+        "screenshots/home.png"
+      ],
+      "package": "package.zip",
+      "sha256": "7665f0f2aa2e9d9e02bf93d385cb5b6bb75290bec97cd132bb4b4bdd9f32bd4c",
+      "permissions": [
+        "agent.run"
+      ]
+    },
+    {
+      "id": "dev.example.brief",
+      "name": "摘要草稿",
+      "version": "1.0.0",
+      "author": "zqf425",
+      "description": "保存一份本机短文草稿，实时统计字数，确认后让 Agent 将内容概括成一句话。",
+      "category": "写作工具",
+      "tags": [
+        "草稿",
+        "摘要",
+        "本地保存"
+      ],
+      "min_ark_version": "0.4.8",
+      "directory": "plugins/brief-lab",
+      "icon": "icon.png",
+      "readme": "README.md",
+      "changelog": "CHANGELOG.md",
+      "screenshots": [
+        "screenshots/home.png"
+      ],
+      "package": "package.zip",
+      "sha256": "29633661ca80adfde76fbdaf1f7052b4f2a499de010dd7355c1fc430aa948513",
+      "permissions": [
+        "storage.private",
+        "agent.run"
+      ]
+    }
+  ]
+}
